@@ -27,6 +27,7 @@ sys.path.insert(0, MODEL_DIR)  # inference_core import `model_def` và `preproce
 from inference_core import Recognizer  # noqa: E402
 from preprocess import load_ink  # noqa: E402
 from photo_cleanup import clean_photo, needs_cleanup  # noqa: E402
+import stroke_check  # noqa: E402
 
 TOKEN = os.environ.get("HANDWRITING_SERVICE_TOKEN") or None
 MAX_BYTES = int(os.environ.get("HANDWRITING_MAX_IMAGE_BYTES", "2000000"))
@@ -107,3 +108,34 @@ async def recognize(request: Request, authorization: str = Header(default=None))
 
     out = recognizer.predict(img, topk=5)
     return {"blank": False, "label": out["label"], "confidence": out["confidence"], "accepted": out["accepted"], "topk": out["topk"], "cleanup": cleaned}
+
+
+@app.post("/analyze")
+async def analyze(request: Request, chars: str = "", authorization: str = Header(default=None)):
+    """Phân tích nét viết so với chữ chuẩn (thiếu/lệch nét, nét thừa) - TÁCH RIÊNG với /recognize, không dùng model.
+    `chars`: các chữ của từ đang luyện (UTF-8). Cùng cách làm sạch ảnh chụp như /recognize."""
+    _check_auth(authorization)
+    data = await request.body()
+    if not data or len(data) > MAX_BYTES:
+        raise HTTPException(status_code=400 if not data else 413, detail="empty body" if not data else "image too large")
+    try:
+        img = Image.open(io.BytesIO(data))
+        if img.format not in ALLOWED_FORMATS:
+            raise HTTPException(status_code=400, detail="unsupported image format")
+        img.load()
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        raise HTTPException(status_code=400, detail="invalid image")
+    if max(img.size) > 1024:
+        img.thumbnail((1024, 1024))
+    cleaned = False
+    try:
+        if CLEANUP_MODE == "on" or (CLEANUP_MODE != "off" and needs_cleanup(img)):
+            img, found = clean_photo(img)
+            cleaned = True
+            if not found:
+                return {"available": False, "reason": "blank", "cleanup": True}
+    except Exception as e:  # lỗi làm sạch không được chặn phân tích
+        print("[analyze/cleanup] bỏ qua do lỗi:", type(e).__name__)
+    return stroke_check.analyze(load_ink(img), list(chars), cleanup=cleaned)

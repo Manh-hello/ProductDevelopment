@@ -59,7 +59,7 @@ export const practiceApi = {
     post<StartedSession>('/practice/sessions', body),
   answer: (
     sessionId: string,
-    body: { vocabularyId: string; exerciseType: string; selectedAnswer?: string; exampleId?: string; quality?: number; responseTimeMs?: number }
+    body: { vocabularyId: string; exerciseType: string; selectedAnswer?: string; exampleId?: string; quality?: number; handwritingAttemptId?: string; responseTimeMs?: number }
   ) => post<AnswerResult>(`/practice/sessions/${sessionId}/answers`, body),
   complete: (sessionId: string) => put<SessionCompletion>(`/practice/sessions/${sessionId}/complete`),
   summary: (sessionId: string) => get<SessionSummary>(`/practice/sessions/${sessionId}`),
@@ -162,16 +162,35 @@ export interface HandwritingServiceStatus {
   acceptedMimeTypes: string[];
   analysisSupported: boolean;
 }
+export interface HandwritingHint {
+  kind: string;
+  text: string;
+}
+export interface HandwritingStroke {
+  index: number;
+  type: string;
+  status: 'ok' | 'partial' | 'missing';
+  coverage: number;
+  where: string;
+}
 export interface HandwritingResult {
-  attemptId: string;
+  /** null nếu server không lưu được lịch sử (lỗi DB thoáng qua): khi đó vẫn dùng được điểm hiển thị. */
+  attemptId: string | null;
   status: HandwritingStatus;
   message: string;
   predicted: { char: string; confidence: number } | null;
   candidates: { char: string; confidence: number }[];
   minConfidence: number;
   match: { targetChars: string[]; unsupportedChars: string[]; matchesTarget: boolean | null } | null;
-  /** Model hiện tại không phân tích nét/thứ tự nét nên luôn null. */
-  analysis: null;
+  /** Chữ yêu cầu (lộ sau khi đã gửi bài). */
+  required: { hanzi: string; pinyin: string; meaning: string } | null;
+  /** Hạng (1-3) của chữ yêu cầu trong top-3; null nếu không nằm trong top-3. */
+  rank: number | null;
+  /** Điểm tổng 0-100 = trung bình điểm nhận diện và điểm hình dạng nét; quality = mức SM-2 0-5 suy ra từ điểm. */
+  score: { total: number | null; recognition: number | null; shape: number | null; quality: number | null } | null;
+  hints: HandwritingHint[];
+  /** So sánh nét với chữ chuẩn (dịch vụ /analyze); null/available=false nếu chưa có dữ liệu nét. */
+  analysis: { available: boolean; reason?: string; char?: string; strokeCount?: number; coverage?: number; precision?: number; strokes?: HandwritingStroke[]; order?: { index: number; type: string }[] } | null;
   analysisSupported: boolean;
 }
 export const handwritingApi = {

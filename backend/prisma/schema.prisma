@@ -440,6 +440,11 @@ model HandwritingAttempt {
   confidence     Float?
   /// Chữ dự đoán có nằm trong các chữ của từ đang luyện hay không (null nếu không có từ mục tiêu / chưa nhận diện được).
   matchesTarget  Boolean? @map("matches_target")
+  /// Điểm chấm tổng hợp 0-100 (nhận diện + so sánh nét) và mức SM-2 0-5 suy ra TỪ ĐIỂM đó; do SERVER tính, không nhận từ client.
+  score          Int?
+  quality        Int?     @db.TinyInt
+  /// Đã dùng để nộp đáp án cho một câu luyện viết (mỗi kết quả chỉ dùng một lần).
+  usedAt         DateTime? @map("used_at")
   createdAt      DateTime @default(now()) @map("created_at")
 
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)

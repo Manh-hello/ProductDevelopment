@@ -125,3 +125,11 @@ npm run prisma:enrich -- --limit=40                       # ghi DB 40 từ; ch�
 ```
 
 Tuỳ chọn: `--level="HSK 1"`, `--batch=8`, `--delay=6000` (ms giữa các lô, mặc định ≈10 lượt/phút), `--force` (làm lại từ đã làm giàu). Script chạy lại được, bỏ qua từ đã có `enriched_at`, chỉ điền trường còn trống và chỉ thêm câu ví dụ (đảm bảo mỗi từ ≥ 3 câu).
+
+## Cập nhật: chấm điểm và gợi ý sửa chữ viết
+Sau khi lấy bản mới:
+1. `cd backend && npm install && npx prisma migrate deploy && npx prisma generate` (migration `20261119000000_add_handwriting_score` chỉ thêm 3 cột vào `handwriting_attempts`).
+2. `cd handwriting-service && pip install -r requirements.txt` rồi **khởi động lại** dịch vụ Python (thêm `stroke_check.py`, `strokes_medians.json` và endpoint `/analyze`; không đổi `/recognize` hay model). Thiếu `strokes_medians.json` thì `/analyze` báo `no_stroke_data` và bài luyện viết chỉ chấm theo nhận diện.
+3. Không cần biến môi trường mới (tuỳ chọn `HANDWRITING_STROKES_PATH` để đổi vị trí file nét chữ). Chạy `npm test` trong `backend` để kiểm tra phần chấm điểm.
+4. Hiệu chỉnh gợi ý bằng ảnh người học thật: `python tools/eval_stroke_check.py <thư_mục_ảnh>` (xem `docs/handwriting-model.md`).
+

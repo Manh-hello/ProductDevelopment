@@ -198,72 +198,72 @@ export default function DashboardPage() {
             </div>
             <div className="mt-space-md flex flex-col gap-3.5">
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between font-body-sm text-body-sm">
-                  <span className="font-medium text-on-surface flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-2 font-body-sm text-body-sm">
+                  <span className="font-medium text-on-surface flex items-center gap-1.5 flex-wrap min-w-0">
                     <span className="material-symbols-outlined text-[16px] text-secondary">visibility</span> Nhận diện
                     Hán tự{' '}
                   </span>
-                  <span className="font-bold text-on-surface">{skill("recognition")}</span>
+                  <span className="font-bold shrink-0 text-on-surface">{skill("recognition")}</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
                   <div className="h-full bg-secondary rounded-full" style={{ width: `${skillNum("recognition")}%` }}></div>
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between font-body-sm text-body-sm">
-                  <span className="font-medium text-on-surface flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-2 font-body-sm text-body-sm">
+                  <span className="font-medium text-on-surface flex items-center gap-1.5 flex-wrap min-w-0">
                     <span className="material-symbols-outlined text-[16px] text-secondary">record_voice_over</span>{' '}
                     Luyện nói Speaking{' '}
                   </span>
-                  <span className="font-bold text-on-surface">{skill("speaking")}</span>
+                  <span className="font-bold shrink-0 text-on-surface">{skill("speaking")}</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
                   <div className="h-full bg-secondary-fixed-dim rounded-full" style={{ width: `${skillNum("speaking")}%` }}></div>
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between font-body-sm text-body-sm">
-                  <span className="font-medium text-on-surface flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-2 font-body-sm text-body-sm">
+                  <span className="font-medium text-on-surface flex items-center gap-1.5 flex-wrap min-w-0">
                     <span className="material-symbols-outlined text-[16px] text-primary">music_note</span> Pinyin &amp;
                     Thanh điệu{' '}
                   </span>
-                  <span className="font-bold text-on-surface">{skill("pinyin")}</span>
+                  <span className="font-bold shrink-0 text-on-surface">{skill("pinyin")}</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
                   <div className="h-full bg-primary-fixed-dim rounded-full" style={{ width: `${skillNum("pinyin")}%` }}></div>
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between font-body-sm text-body-sm">
-                  <span className="font-medium text-on-surface flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-2 font-body-sm text-body-sm">
+                  <span className="font-medium text-on-surface flex items-center gap-1.5 flex-wrap min-w-0">
                     <span className="material-symbols-outlined text-[16px] text-tertiary">headphones</span> Nghe hiểu
                     Audio{' '}
                   </span>
-                  <span className="font-bold text-on-surface">{skill("listening")}</span>
+                  <span className="font-bold shrink-0 text-on-surface">{skill("listening")}</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
                   <div className="h-full bg-tertiary-fixed-dim rounded-full" style={{ width: `${skillNum("listening")}%` }}></div>
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between font-body-sm text-body-sm">
-                  <span className="font-medium text-on-surface flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-2 font-body-sm text-body-sm">
+                  <span className="font-medium text-on-surface flex items-center gap-1.5 flex-wrap min-w-0">
                     <span className="material-symbols-outlined text-[16px] text-tertiary">edit_note</span> Đặt câu &amp;
                     Ngữ cảnh{' '}
                   </span>
-                  <span className="font-bold text-on-surface">{skill("sentence")}</span>
+                  <span className="font-bold shrink-0 text-on-surface">{skill("sentence")}</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
                   <div className="h-full bg-tertiary rounded-full" style={{ width: `${skillNum("sentence")}%` }}></div>
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between font-body-sm text-body-sm">
-                  <span className="font-medium text-primary flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-2 font-body-sm text-body-sm">
+                  <span className="font-medium text-primary flex items-center gap-1.5 flex-wrap min-w-0">
                     <span className="material-symbols-outlined text-[16px]">draw</span> Viết &amp; Chính tả{' '}
                     {weakest?.key === "writing" && <span className="text-label-sm font-bold uppercase tracking-wider text-primary">(Yếu nhất)</span>}
                   </span>
-                  <span className="font-bold text-primary">{skill("writing")}</span>
+                  <span className="font-bold shrink-0 text-primary">{skill("writing")}</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
                   <div className="h-full bg-primary rounded-full" style={{ width: `${skillNum("writing")}%` }}></div>
@@ -424,9 +424,10 @@ export default function DashboardPage() {
                     <circle key={i} cx={pt.x} cy={pt.y} fill={i === chart.points.length - 1 ? '#be123c' : '#ffffff'} r={i === chart.points.length - 1 ? 5 : 4} stroke={i === chart.points.length - 1 ? '#ffffff' : '#006c4a'} strokeWidth="2.5" />
                   ))}
                 </svg>
-                <div className="flex justify-between text-on-surface-variant font-label-sm text-label-sm mt-2 px-1">
+                <div className="flex justify-between text-on-surface-variant font-label-sm text-label-sm mt-2 px-1 overflow-hidden gap-1">
                   {growth?.series.map((g, i, arr) => (
-                    <span key={g.date} className={i === arr.length - 1 ? 'font-bold text-primary' : ''}>
+                    // Màn hình hẹp: chỉ hiện khoảng 4 nhãn ngày (và nhãn cuối) để không tràn ngang
+                    <span key={g.date} className={`whitespace-nowrap ${i === arr.length - 1 ? 'font-bold text-primary' : ''} ${i === arr.length - 1 || i % Math.max(1, Math.ceil(arr.length / 4)) === 0 ? '' : 'hidden sm:inline'}`}>
                       {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(g.date).getUTCDay()]} ({g.total})
                     </span>
                   ))}

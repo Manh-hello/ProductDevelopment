@@ -58,13 +58,23 @@ const NAV_STYLE: NavStyle = {
   label: '',
 };
 
-export default function Sidebar() {
+export default function Sidebar({ open = false, onClose }: { open?: boolean; onClose?: () => void }) {
   const { summary } = useAuth();
   const total = Math.max(summary?.totalWords ?? 0, 1);
   const pct = (n: number | undefined) => `${Math.round(((n ?? 0) / total) * 100)}%`;
   const active = useActiveNavKey();
   return (
-    <aside className="fixed left-0 top-0 h-full w-72 bg-surface-container-low z-50 flex flex-col justify-between overflow-y-auto py-space-lg px-gutter-sm shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+    <>
+      {/* Nền mờ chỉ khi ngăn kéo mở trên màn hình nhỏ */}
+      {open && <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={onClose} aria-hidden="true"></div>}
+    <aside
+      id="app-sidebar"
+      aria-label="Menu chính"
+      className={`fixed left-0 top-0 h-full w-72 max-w-[85vw] bg-surface-container-low z-50 flex flex-col justify-between overflow-y-auto py-space-lg px-gutter-sm shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-transform duration-200 lg:translate-x-0 lg:visible lg:shadow-[0_1px_8px_rgba(0,0,0,0.04)] ${open ? 'translate-x-0 visible shadow-2xl' : '-translate-x-full invisible'}`}
+    >
+      <button type="button" onClick={onClose} aria-label="Đóng menu" className="lg:hidden absolute right-2 top-2 w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container">
+        <span className="material-symbols-outlined">close</span>
+      </button>
       <div className="flex flex-col gap-space-lg">
         <div className="px-space-xs">
           <div className="flex items-center gap-space-sm">
@@ -109,5 +119,6 @@ export default function Sidebar() {
         </div>
       </div>
     </aside>
+    </>
   );
 }

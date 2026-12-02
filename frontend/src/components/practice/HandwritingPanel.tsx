@@ -14,11 +14,20 @@ const STATUS_LABEL: Record<HandwritingResult['status'], { text: string; tone: st
 
 type Source = { kind: 'draw' } | { kind: 'file'; blob: Blob; url: string };
 
+interface PanelProps {
+  vocabularyId: string;
+  busy?: boolean;
+  /** Báo cho khung cha biết đã có điểm chấm của model (true) hay chưa/đã chuyển sang tự đánh giá (false). */
+  onGraded?: (graded: boolean) => void;
+  /** Lưu điểm chấm và sang câu kế tiếp. attemptId=null khi server không lưu được lịch sử (khi đó dùng quality hiển thị). */
+  onNext?: (attemptId: string | null, quality: number | null) => Promise<void> | void;
+}
+
 /**
- * Khu luyện viết: (1) tự vẽ và tự đối chiếu đáp án như trước; (2) tuỳ chọn gửi nét vẽ / ảnh tải lên cho model nhận diện.
- * Kết quả model chỉ mang tính tham khảo - không thay đổi điểm tự đánh giá, XP hay SRS.
+ * Khu luyện viết: vẽ hoặc tải ảnh một chữ, bấm "Chấm điểm" để (1) model nhận diện top-3, (2) so nét với chữ chuẩn,
+ * rồi nhận điểm 0-100 kèm gợi ý sửa. Điểm do SERVER tính; có thể bỏ qua để tự đánh giá như trước.
  */
-export default function HandwritingPanel({ vocabularyId }: { vocabularyId: string }) {
+export default function HandwritingPanel({ vocabularyId, busy = false, onGraded, onNext }: PanelProps) {
   const status = useApi(() => handwritingApi.status(), []);
   const pad = useRef<DrawPadHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -28,6 +37,7 @@ export default function HandwritingPanel({ vocabularyId }: { vocabularyId: strin
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<HandwritingResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [manual, setManual] = useState(false); // chọn tự đánh giá thay vì dùng điểm của hệ thống
   const [fileError, setFileError] = useState<string | null>(null);
 
   const svc = status.data;
@@ -50,6 +60,7 @@ export default function HandwritingPanel({ vocabularyId }: { vocabularyId: strin
     setSentUrl(null);
     setResult(null);
     setError(null);
+    setManual(false);
     setFileError(null);
     if (fileInput.current) fileInput.current.value = '';
   }
@@ -63,6 +74,12 @@ export default function HandwritingPanel({ vocabularyId }: { vocabularyId: strin
     setResult(null);
     setError(null);
   };
+
+  const canNext = Boolean(result?.score && result.score.total !== null && result.score.quality !== null);
+  useEffect(() => {
+    onGraded?.(canNext && !manual);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canNext, manual]);
 
   const canSend = ready && !sending && (source.kind === 'file' || hasInk);
 
@@ -87,7 +104,7 @@ export default function HandwritingPanel({ vocabularyId }: { vocabularyId: strin
   return (
     <div className="flex flex-col gap-space-md">
       <div className="inline-flex self-center items-center gap-1 rounded-full bg-surface-container px-3 py-1 font-label-sm text-on-surface-variant">
-        <span className="material-symbols-outlined text-[16px]">edit</span> Tự luyện &amp; tự đối chiếu — bạn tự chấm điểm bên dưới
+        <span className="material-symbols-outlined text-[16px]">edit</span> Viết một chữ rồi bấm “Chấm điểm” để model nhận diện và so nét với chữ chuẩn
       </div>
 
       {source.kind === 'draw' ? (
@@ -103,7 +120,7 @@ export default function HandwritingPanel({ vocabularyId }: { vocabularyId: strin
 
       <section className="rounded-xl border border-outline-variant/40 p-space-md flex flex-col gap-space-sm" aria-label="Nhận diện bằng model">
         <div className="flex items-center gap-2 font-title-sm font-bold text-on-surface">
-          <span className="material-symbols-outlined text-[20px] text-primary">smart_toy</span> Nhận diện bằng model (tuỳ chọn)
+          <span className="material-symbols-outlined text-[20px] text-primary">smart_toy</span> Chấm điểm bằng model
         </div>
 
         {status.loading ? (
@@ -121,10 +138,10 @@ export default function HandwritingPanel({ vocabularyId }: { vocabularyId: strin
           </p>
         ) : (
           <>
-            <p className="text-on-surface-variant font-body-sm">Model nhận diện <strong>một chữ Hán mỗi lần</strong> (viết/chọn ảnh một chữ duy nhất). Kết quả chỉ để tham khảo.</p>
+            <p className="text-on-surface-variant font-body-sm">Model nhận diện <strong>một chữ Hán mỗi lần</strong> (viết/chọn ảnh một chữ duy nhất). Điểm gồm nhận diện (top-3) và độ khớp nét với chữ chuẩn.</p>
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={send} disabled={!canSend} className="px-4 py-2 rounded-lg bg-primary-container text-on-primary font-title-sm font-bold disabled:opacity-50 inline-flex items-center gap-1">
-                <span className="material-symbols-outlined text-[18px]">{sending ? 'hourglass_top' : 'send'}</span> {sending ? 'Đang nhận diện…' : retryable || error ? 'Gửi lại' : 'Gửi nhận diện'}
+                <span className="material-symbols-outlined text-[18px]">{sending ? 'hourglass_top' : 'send'}</span> {sending ? 'Đang chấm…' : retryable || error ? 'Chấm lại' : 'Chấm điểm'}
               </button>
               <label className="px-4 py-2 rounded-lg bg-surface-container font-title-sm cursor-pointer inline-flex items-center gap-1">
                 <span className="material-symbols-outlined text-[18px]">upload</span> Tải ảnh lên
@@ -142,39 +159,142 @@ export default function HandwritingPanel({ vocabularyId }: { vocabularyId: strin
         {error && <p role="alert" className="text-error font-body-sm">{error}</p>}
 
         {result && (
-          <div className="rounded-xl bg-surface-container-low p-space-md flex flex-col gap-space-sm" aria-live="polite">
-            <div className="flex items-center gap-3 flex-wrap">
-              <span className={`px-2.5 py-1 rounded-full font-label-sm font-bold ${STATUS_LABEL[result.status].tone}`}>Model: {STATUS_LABEL[result.status].text}</span>
-              {sentUrl && <img src={sentUrl} alt="Ảnh đã gửi" className="h-14 w-auto rounded-lg bg-white border border-outline-variant/40" />}
-            </div>
-            {result.predicted && (
-              <p className="font-body-md text-on-surface">
-                Chữ dự đoán: <strong className="font-display-character text-[32px] align-middle">{result.predicted.char}</strong>{' '}
-                <span className="text-on-surface-variant">— độ tin cậy {(result.predicted.confidence * 100).toFixed(1)}% (ngưỡng {Math.round(result.minConfidence * 100)}%)</span>
-              </p>
-            )}
-            {result.candidates.length > 1 && (
-              <p className="font-body-sm text-on-surface-variant">
-                Các khả năng khác: {result.candidates.slice(1).map((c) => `${c.char} (${(c.confidence * 100).toFixed(1)}%)`).join(', ')}
-              </p>
-            )}
-            {result.match && (
-              <p className="font-body-md text-on-surface">
-                {result.match.matchesTarget === null
-                  ? 'Chưa đối chiếu được với từ đang luyện.'
-                  : result.match.matchesTarget
-                    ? `✓ Chữ dự đoán nằm trong từ đang luyện (${result.match.targetChars.join(' ')}).`
-                    : `✗ Chữ dự đoán không nằm trong từ đang luyện (${result.match.targetChars.join(' ')}).`}
-              </p>
-            )}
-            {result.match && result.match.unsupportedChars.length > 0 && (
-              <p className="font-body-sm text-on-surface-variant">Model chưa hỗ trợ nhận diện chữ: {result.match.unsupportedChars.join(' ')} — kết quả với chữ này không đáng tin.</p>
-            )}
-            <p className="font-body-sm text-on-surface-variant">{result.message}</p>
-            {!result.analysisSupported && <p className="font-label-sm text-on-surface-variant">Model hiện chỉ nhận diện chữ, chưa phân tích lỗi nét hay thứ tự nét.</p>}
-          </div>
+          <ResultView
+            result={result}
+            sentUrl={sentUrl}
+            canNext={canNext && !manual}
+            manual={manual}
+            busy={busy}
+            onNext={() => void onNext?.(result.attemptId, result.score?.quality ?? null)}
+            onManual={() => setManual(true)}
+          />
         )}
       </section>
+    </div>
+  );
+}
+
+const QUALITY_LABEL = ['Chưa viết được', 'Sai nhiều', 'Còn yếu', 'Tạm ổn', 'Tốt', 'Rất tốt'];
+const HINT_ICON: Record<string, string> = {
+  recognized_ok: 'check_circle', ok: 'check_circle', missing: 'edit_off', partial: 'rule', structure: 'account_tree',
+  extra: 'add_circle', frame: 'fit_screen', low_confidence: 'visibility', rank: 'format_list_numbered', mismatch: 'compare_arrows', unsupported: 'info',
+};
+const STROKE_STATUS: Record<'ok' | 'partial' | 'missing', { text: string; tone: string }> = {
+  ok: { text: 'khớp', tone: 'bg-secondary-container text-on-secondary-container' },
+  partial: { text: 'chưa sát', tone: 'bg-tertiary-container text-on-tertiary-container' },
+  missing: { text: 'thiếu/lệch', tone: 'bg-error-container text-on-error-container' },
+};
+
+function ResultView({ result, sentUrl, canNext, manual, busy, onNext, onManual }: { result: HandwritingResult; sentUrl: string | null; canNext: boolean; manual: boolean; busy: boolean; onNext: () => void; onManual: () => void }) {
+  const targets = result.match?.targetChars ?? [];
+  const total = result.score?.total ?? null;
+  const tone = total === null ? 'text-on-surface-variant' : total >= 70 ? 'text-secondary' : total >= 40 ? 'text-tertiary' : 'text-error';
+  const bar = total === null ? 'bg-surface-container-highest' : total >= 70 ? 'bg-secondary' : total >= 40 ? 'bg-tertiary' : 'bg-error';
+  const strokes = result.analysis?.available ? result.analysis.strokes ?? [] : [];
+  const order = result.analysis?.available ? result.analysis.order ?? [] : [];
+
+  return (
+    <div className="rounded-xl bg-surface-container-low p-space-md flex flex-col gap-space-md" aria-live="polite">
+      <div className="flex items-center gap-3 flex-wrap">
+        <span className={`px-2.5 py-1 rounded-full font-label-sm font-bold ${STATUS_LABEL[result.status].tone}`}>Model: {STATUS_LABEL[result.status].text}</span>
+        {sentUrl && <img src={sentUrl} alt="Ảnh đã gửi" className="h-14 w-auto rounded-lg bg-white border border-outline-variant/40" />}
+      </div>
+
+      {result.required && (
+        <p className="font-body-md text-on-surface">
+          Chữ yêu cầu: <strong className="font-display-character text-[30px] align-middle">{result.required.hanzi}</strong>{' '}
+          <span className="text-primary font-bold">{result.required.pinyin}</span> <span className="text-on-surface-variant">— {result.required.meaning}</span>
+        </p>
+      )}
+
+      {result.candidates.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="font-label-sm uppercase tracking-wider text-on-surface-variant font-bold">Model đọc ra (top {result.candidates.length})</span>
+          <ol className="flex flex-wrap gap-2">
+            {result.candidates.map((c, i) => {
+              const hit = targets.includes(c.char);
+              return (
+                <li key={c.char + i} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 border ${hit ? 'border-secondary bg-secondary-container/50' : 'border-outline-variant/40 bg-surface-container-lowest'}`}>
+                  <span className="font-label-sm text-on-surface-variant">#{i + 1}</span>
+                  <span className="font-display-character text-[26px] leading-none">{c.char}</span>
+                  <span className="font-label-md text-on-surface-variant">{(c.confidence * 100).toFixed(1)}%</span>
+                  {hit && <span className="material-symbols-outlined text-[18px] text-secondary" title="Đúng chữ yêu cầu">check_circle</span>}
+                </li>
+              );
+            })}
+          </ol>
+          <p className="font-body-sm text-on-surface">
+            {result.rank === 1 && '✓ Chữ yêu cầu đứng đầu trong dự đoán.'}
+            {result.rank !== null && result.rank > 1 && `~ Chữ yêu cầu đứng thứ ${result.rank} trong top-3.`}
+            {result.rank === null && targets.length > 0 && !(result.match?.unsupportedChars.length === targets.length) && '✗ Chữ yêu cầu không nằm trong top-3.'}
+            {result.match && result.match.unsupportedChars.length > 0 && ` Model chưa hỗ trợ nhận diện chữ: ${result.match.unsupportedChars.join(' ')}.`}
+          </p>
+        </div>
+      )}
+
+      {total !== null ? (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-end gap-3 flex-wrap">
+            <span className={`font-headline-lg text-[44px] leading-none font-bold ${tone}`}>{total}</span>
+            <span className="font-title-sm text-on-surface-variant mb-1">/ 100 điểm</span>
+            {result.score?.quality !== null && result.score?.quality !== undefined && (
+              <span className="mb-1 px-2.5 py-0.5 rounded-full bg-surface-container-lowest font-label-sm font-bold">Mức nhớ đề xuất: {QUALITY_LABEL[result.score.quality]} ({result.score.quality}/5)</span>
+            )}
+          </div>
+          <div className="h-2 rounded-full bg-surface-container-highest overflow-hidden"><div className={`h-full rounded-full ${bar}`} style={{ width: `${total}%` }}></div></div>
+          <p className="font-label-md text-on-surface-variant">
+            Nhận diện: {result.score?.recognition ?? '—'}/100 · Hình dạng nét: {result.score?.shape ?? '—'}/100 (điểm tổng là trung bình các thành phần có dữ liệu)
+          </p>
+        </div>
+      ) : (
+        <p className="font-body-md text-on-surface-variant">Chưa chấm được điểm cho lần gửi này. {result.message}</p>
+      )}
+
+      {result.hints.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="font-label-sm uppercase tracking-wider text-on-surface-variant font-bold">Gợi ý để tăng điểm</span>
+          <ul className="flex flex-col gap-1.5">
+            {result.hints.map((h, i) => (
+              <li key={i} className="flex items-start gap-2 font-body-sm text-on-surface">
+                <span className="material-symbols-outlined text-[18px] text-primary mt-0.5">{HINT_ICON[h.kind] ?? 'info'}</span>
+                <span>{h.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {strokes.length > 0 && (
+        <details className="rounded-lg bg-surface-container-lowest px-3 py-2">
+          <summary className="cursor-pointer font-label-md font-bold text-on-surface">Chi tiết từng nét — chữ chuẩn {result.analysis?.char} có {result.analysis?.strokeCount ?? strokes.length} nét</summary>
+          <ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {strokes.map((st) => (
+              <li key={st.index} className="flex items-center justify-between gap-2 font-body-sm">
+                <span>Nét {st.index}: {st.type}, {st.where}</span>
+                <span className={`px-2 py-0.5 rounded-full font-label-sm font-bold ${STROKE_STATUS[st.status].tone}`}>{STROKE_STATUS[st.status].text}</span>
+              </li>
+            ))}
+          </ul>
+          {order.length > 0 && <p className="mt-2 font-label-sm text-on-surface-variant">Thứ tự nét chuẩn: {order.map((o) => `${o.index}. ${o.type}`).join(' → ')}</p>}
+        </details>
+      )}
+      {!result.analysis?.available && result.status !== 'no_content' && (
+        <p className="font-label-sm text-on-surface-variant">Chưa có dữ liệu nét của chữ này nên chưa so nét được; điểm chỉ dựa trên nhận diện. Gợi ý nét chỉ mang tính tham khảo.</p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {canNext && (
+          <button type="button" onClick={onNext} disabled={busy} className="px-5 py-2.5 rounded-lg bg-primary-container text-on-primary font-title-sm font-bold shadow-[0_4px_14px_rgba(190,18,60,0.3)] disabled:opacity-50 inline-flex items-center gap-2">
+            <span>Câu tiếp theo</span><span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+          </button>
+        )}
+        {canNext && (
+          <button type="button" onClick={onManual} className="px-3 py-2 rounded-lg text-on-surface-variant font-label-md underline">
+            Tự đánh giá thay vì dùng điểm này
+          </button>
+        )}
+        {manual && <span className="font-label-md text-on-surface-variant">Đã chuyển sang tự đánh giá: chọn mức nhớ ở bên dưới.</span>}
+      </div>
     </div>
   );
 }
