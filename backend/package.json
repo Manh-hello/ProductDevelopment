@@ -13,7 +13,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
     "prisma:enrich": "tsx prisma/enrichVocabulary.ts",
-    "test": "tsx --test tests/pure.test.ts tests/ai.test.ts tests/ai-unconfigured.test.ts tests/catalog.test.ts tests/enrichment.test.ts"
+    "test": "tsx --test tests/pure.test.ts tests/handwriting-score.test.ts tests/ai.test.ts tests/ai-unconfigured.test.ts tests/catalog.test.ts tests/enrichment.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -67,3 +67,6 @@ Bảng `vocabularies` có thêm: `han_viet` (âm Hán Việt), `traditional` (ph
 | `handwriting_attempts` | `id`, `user_id` (FK CASCADE), `vocabulary_id` (FK SET NULL, nullable), `status`, `predicted_char` VARCHAR(8), `confidence` DOUBLE, `matches_target` BOOLEAN NULL, `created_at`. **Không có cột ảnh** |
 
 Áp dụng: `cd backend && npx prisma migrate dev` (dev) hoặc `npx prisma migrate deploy` (production). Cả hai migration chỉ thêm cột/bảng, không sửa dữ liệu cũ, tương thích MySQL 8.
+
+## Điểm chấm chữ viết (migration `20261119000000_add_handwriting_score`)
+`handwriting_attempts` thêm: `score` INT NULL (điểm tổng 0–100), `quality` TINYINT NULL (mức SM-2 0–5 do **server** suy ra từ điểm), `used_at` DATETIME NULL (đã dùng để nộp một câu luyện viết; mỗi kết quả chỉ dùng một lần). Chỉ thêm cột, không đổi dữ liệu cũ; tương thích MySQL 8. Áp dụng: `cd backend && npx prisma migrate deploy`.

@@ -5,7 +5,7 @@ import AppShell from '../../layouts/AppShell';
 import { speak } from '../../lib/speak';
 import usePracticeSession from '../../lib/usePracticeSession';
 import type { PracticeConfig } from '../../lib/usePracticeSession';
-import type { Question } from '../../lib/types';
+import type { AnswerResult, Question } from '../../lib/types';
 import { ErrorBox } from '../PageState';
 import { PageLoading } from '../../lib/auth';
 import HandwritingPanel from './HandwritingPanel';
@@ -53,9 +53,16 @@ export default function PracticeRunner({ badge, title, resultPath = '/practice/r
     if (q?.inputMode === 'text') setTimeout(() => inputRef.current?.focus(), 50);
   }, [q?.vocabularyId, q?.exerciseType]);
 
+  const advancing = useRef(false);
   const finish = async () => {
-    const done = await s.next();
-    if (done) navigate(`${resultPath}?session=${done.sessionId}`, { replace: true, state: { navFrom: pathname } });
+    if (advancing.current) return;                       // chặn bấm đúp (nút + phím Enter) làm nhảy qua 2 câu
+    advancing.current = true;
+    try {
+      const done = await s.next();
+      if (done) navigate(`${resultPath}?session=${done.sessionId}`, { replace: true, state: { navFrom: pathname } });
+    } finally {
+      advancing.current = false;
+    }
   };
 
   const submitCurrent = () => {
@@ -71,7 +78,7 @@ export default function PracticeRunner({ badge, title, resultPath = '/practice/r
       if (!q) return;
       if (phase === 'feedback' && e.key === 'Enter') {
         e.preventDefault();
-        void finish();
+        if (!e.repeat) void finish();                    // giữ phím Enter không được tự nhảy hết các câu
         return;
       }
       if (phase !== 'question') return;
@@ -196,7 +203,7 @@ export default function PracticeRunner({ badge, title, resultPath = '/practice/r
                         </span>
                         <span className={`${/[\u3400-\u9fff]/.test(opt) ? 'font-display-character text-[28px]' : 'font-title-sm text-title-sm'} text-on-surface font-semibold`}>{opt}</span>
                       </div>
-                      <span className="font-label-sm text-label-sm text-on-surface-variant/60 font-mono tracking-wider">[Phím {LETTERS[i]}]</span>
+                      <span className="hidden sm:inline font-label-sm text-label-sm text-on-surface-variant/60 font-mono tracking-wider">[Phím {LETTERS[i]}]</span>
                     </button>
                   );
                 })}
@@ -242,7 +249,12 @@ export default function PracticeRunner({ badge, title, resultPath = '/practice/r
             )}
 
             {(q.inputMode === 'self' || q.inputMode === 'flashcard') && phase === 'question' && (
-              <SelfView q={q} revealed={revealed} setRevealed={setRevealed} transcript={transcript} setTranscript={setTranscript} onRate={(quality) => s.submit({ quality })} busy={s.submitting} />
+              <SelfView q={q} revealed={revealed} setRevealed={setRevealed} transcript={transcript} setTranscript={setTranscript} onRate={(quality) => void s.submit({ quality })} busy={s.submitting}
+                onWritingNext={async (attemptId, quality) => {
+                  // Lưu điểm chấm (server tự suy ra mức nhớ từ kết quả đã lưu) rồi sang câu kế tiếp ngay
+                  const res = await s.submit(attemptId ? { handwritingAttemptId: attemptId } : { quality: quality ?? 3 });
+                  if (res) await finish();
+                }} />
             )}
 
             {s.error && phase === 'question' && <p role="alert" className="rounded-lg bg-error-container text-on-error-container px-space-md py-2 font-body-sm">{s.error}</p>}
@@ -267,6 +279,7 @@ export default function PracticeRunner({ badge, title, resultPath = '/practice/r
                   </p>
                 )}
                 {result.feedback && <p className="font-body-sm text-on-surface-variant">{result.feedback}</p>}
+                <VocabCard v={result.vocabulary} example={result.example} />
                 {result.newAchievements.map((a) => (
                   <p key={a.code} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed font-label-md font-bold">
                     <span className="material-symbols-outlined text-[18px]">emoji_events</span> Mở khoá thành tích: {a.name} (+{a.xpReward} XP)
@@ -277,12 +290,12 @@ export default function PracticeRunner({ badge, title, resultPath = '/practice/r
 
             {/* Điều khiển */}
             <div className="w-full flex items-center justify-between gap-space-sm flex-wrap">
-              <div className="font-label-sm text-label-sm text-on-surface-variant">
+              <div className="hidden sm:block font-label-sm text-label-sm text-on-surface-variant">
                 {q.inputMode === 'choice' && 'Phím A-D hoặc 1-4 để chọn • Enter để xác nhận'}
                 {(q.inputMode === 'flashcard' || q.inputMode === 'self') && 'Space để lật • 1-4 để đánh giá'}
                 {(q.inputMode === 'text' || q.inputMode === 'order') && 'Enter để xác nhận'}
               </div>
-              <div className="flex gap-space-sm">
+              <div className="flex gap-space-sm w-full sm:w-auto [&>button:last-child]:flex-1 sm:[&>button:last-child]:flex-none [&>button:last-child]:justify-center">
                 {q.display.audioText && (
                   <button type="button" onClick={() => speak(q.display.audioText!)} className="px-3.5 py-2.5 rounded-lg bg-surface-container text-on-surface-variant font-title-sm inline-flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-[18px]">volume_up</span> <span className="hidden sm:inline">Nghe lại</span>
@@ -384,12 +397,16 @@ interface SelfProps {
   transcript: string;
   setTranscript: (v: string) => void;
   onRate: (quality: number) => void;
+  onWritingNext: (attemptId: string | null, quality: number | null) => Promise<void>;
   busy: boolean;
 }
 
 /** Dạng tự chấm: flashcard (Again/Hard/Good/Easy), luyện viết (vẽ rồi đối chiếu), luyện nói (nhận dạng giọng nói nếu có). */
-function SelfView({ q, revealed, setRevealed, transcript, setTranscript, onRate, busy }: SelfProps) {
+function SelfView({ q, revealed, setRevealed, transcript, setTranscript, onRate, onWritingNext, busy }: SelfProps) {
   const rv = q.reveal!;
+  // Bài luyện viết: khi model đã chấm điểm thì ẩn khối tự đánh giá (trừ khi người học chọn tự đánh giá)
+  const [graded, setGraded] = useState(false);
+  useEffect(() => setGraded(false), [q.vocabularyId]);
   const SR = useMemo(() => (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any }), []);
   const Rec = SR.SpeechRecognition ?? SR.webkitSpeechRecognition;
   const [listening, setListening] = useState(false);
@@ -409,7 +426,14 @@ function SelfView({ q, revealed, setRevealed, transcript, setTranscript, onRate,
 
   return (
     <div className="bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm flex flex-col gap-space-md">
-      {q.exerciseType === 'WRITING' && <HandwritingPanel vocabularyId={q.vocabularyId} />}
+      {q.exerciseType === 'WRITING' && (
+        <HandwritingPanel
+          vocabularyId={q.vocabularyId}
+          busy={busy}
+          onGraded={(g) => { setGraded(g); if (g) setRevealed(true); }}
+          onNext={onWritingNext}
+        />
+      )}
 
       {q.exerciseType === 'SPEAKING' && (
         <div className="flex flex-col items-center gap-space-sm">
@@ -429,7 +453,7 @@ function SelfView({ q, revealed, setRevealed, transcript, setTranscript, onRate,
         </div>
       )}
 
-      {!revealed ? (
+      {graded ? null : !revealed ? (
         <button type="button" onClick={() => setRevealed(true)} className="self-center px-6 py-3 rounded-lg bg-surface-container hover:bg-surface-container-high font-title-sm font-bold inline-flex items-center gap-2">
           <span className="material-symbols-outlined">flip</span> {q.inputMode === 'flashcard' ? 'Lật thẻ' : 'Xem đáp án'}
           <kbd className="px-1.5 py-0.5 rounded bg-black/10 font-mono text-[11px]">Space</kbd>
@@ -461,6 +485,29 @@ function SelfView({ q, revealed, setRevealed, transcript, setTranscript, onRate,
             ))}
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+/** Hán tự + Pinyin + nghĩa tiếng Việt của từ (và câu ví dụ nếu có), hiện một lần sau khi xác nhận đáp án. */
+function VocabCard({ v, example }: { v: AnswerResult['vocabulary']; example: AnswerResult['example'] }) {
+  return (
+    <div className="rounded-xl bg-surface-container-lowest p-space-md flex flex-col gap-1" aria-label="Từ vựng">
+      <div className="flex items-center gap-3 flex-wrap">
+        <span className="font-display-character text-[40px] leading-none text-on-surface">{v.hanzi}</span>
+        <span className="font-title-md text-title-md text-primary font-bold">{v.pinyin}</span>
+        <button type="button" onClick={() => speak(v.hanzi)} aria-label="Nghe phát âm" className="p-1.5 rounded-full bg-surface-container text-on-surface-variant hover:bg-surface-container-high">
+          <span className="material-symbols-outlined text-[18px]">volume_up</span>
+        </button>
+      </div>
+      <p className="font-body-md text-on-surface">{v.meaning}{v.partOfSpeech ? <span className="text-on-surface-variant"> · {v.partOfSpeech}</span> : null}</p>
+      {example && (
+        <div className="mt-1 text-on-surface-variant font-body-sm">
+          <p className="font-display-character text-[18px] text-on-surface">{example.hanzi}</p>
+          {example.pinyin && <p>{example.pinyin}</p>}
+          {example.meaning && <p>“{example.meaning}”</p>}
+        </div>
       )}
     </div>
   );

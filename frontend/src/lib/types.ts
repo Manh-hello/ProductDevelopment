@@ -180,6 +180,12 @@ export interface AnswerResult {
   status: string;
   currentStreak: number;
   newAchievements: UnlockedAchievement[];
+  /** Hán tự + Pinyin + nghĩa của từ: hiện một lần ngay sau khi xác nhận đáp án. */
+  vocabulary: { id: string; hanzi: string; pinyin: string; meaning: string; partOfSpeech?: string | null; level?: string | null };
+  /** Câu ví dụ dùng cho câu hỏi này (nếu có). */
+  example: { hanzi: string; pinyin?: string | null; meaning?: string | null } | null;
+  /** Có giá trị khi bài luyện viết được chấm bằng kết quả nhận diện (server suy ra `quality` từ điểm). */
+  handwriting: { attemptId: string; quality: number } | null;
 }
 
 export interface SessionCompletion {

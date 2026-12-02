@@ -26,9 +26,11 @@ export const submitAnswerSchema = z
     exampleId: z.string().uuid().optional(),
     /** Tự đánh giá SM-2 0-5 (thẻ ghi nhớ, luyện viết, luyện nói). */
     quality: z.coerce.number().int().min(0).max(5).optional(),
+    /** Chỉ cho bài WRITING: dùng kết quả chấm của lần nhận diện này (server tự suy ra `quality`, không tin client). */
+    handwritingAttemptId: z.string().uuid("handwritingAttemptId phải là UUID hợp lệ").optional(),
     responseTimeMs: z.coerce.number().int().positive().max(3_600_000).optional(),
   })
-  .refine((v) => v.quality !== undefined || (v.selectedAnswer !== undefined && v.selectedAnswer.trim().length > 0), {
+  .refine((v) => v.quality !== undefined || v.handwritingAttemptId !== undefined || (v.selectedAnswer !== undefined && v.selectedAnswer.trim().length > 0), {
     message: "Vui lòng chọn/nhập đáp án hoặc tự đánh giá.",
     path: ["selectedAnswer"],
   });

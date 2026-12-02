@@ -58,7 +58,7 @@ Trả về `{ input, inputType: "word"|"phrase", existing: { items, exactMatch }
    - Server lưu **kế hoạch phiên** (`study_sessions.plan`: từ, loại bài, câu nền của từng câu hỏi).
    - `sentenceSource: "saved"`: chỉ lấy các từ bạn đã lưu câu (có `translation`) và dùng chính các câu đó làm câu nền.
    - **Fallback đúng loại bài:** nếu *mọi* loại bài được yêu cầu cần câu nền (`FILL_BLANK`, `SENTENCE_ORDER`, `TRANSLATION`, `TRANSLATION_HUB`) thì từ thiếu câu nền bị **bỏ** khỏi phiên (không còn hạ cấp âm thầm xuống `QUIZ`); nếu không còn câu nào → 400 nói rõ thiếu câu ví dụ. Phiên trộn nhiều loại (vd `/practice/multi`) vẫn hạ cấp từng câu xuống `QUIZ` và `exerciseType` phản ánh đúng loại thực tế.
-2. `POST /practice/sessions/:sessionId/answers` — `{ vocabularyId, exerciseType, selectedAnswer?, quality?, exampleId?, responseTimeMs? }` → `{ attemptId, isCorrect, correctAnswer, feedback, xpAwarded, quality, intervalDays, nextReviewAt, masteryLevel, status, currentStreak, newAchievements }`. Server ghi `exercise_attempts`, `srs_reviews`, cập nhật `user_vocabularies`, `xp_transactions`, `users.total_xp`, `daily_statistics`, streak, mở khoá thành tích.
+2. `POST /practice/sessions/:sessionId/answers` — `{ vocabularyId, exerciseType, selectedAnswer?, quality?, exampleId?, responseTimeMs? }` → `{ attemptId, isCorrect, correctAnswer, feedback, vocabulary: { id, hanzi, pinyin, meaning, partOfSpeech, level }, example: { hanzi, pinyin, meaning } | null, handwriting: { attemptId, quality } | null, xpAwarded, quality, intervalDays, nextReviewAt, masteryLevel, status, currentStreak, newAchievements }`. `vocabulary` (hán tự, pinyin, nghĩa) và `example` được trả cho **mọi dạng bài** để giao diện hiện một lần sau khi xác nhận đáp án. Server ghi `exercise_attempts`, `srs_reviews`, cập nhật `user_vocabularies`, `xp_transactions`, `users.total_xp`, `daily_statistics`, streak, mở khoá thành tích.
    - Từ chối: từ không thuộc phiên / sai `exerciseType` so với câu hỏi đã sinh (400); câu đã trả lời, phiên đã nhận đủ `totalQuestions`, hoặc phiên đã hoàn thành (409). Việc kiểm tra + ghi chạy trong một giao dịch có khoá phiên nên request song song không nhận XP/SRS hai lần. Phiên tạo trước khi có `plan` (cột null) vẫn dùng được, không kiểm tra kế hoạch.
    - `exampleId` của client chỉ được dùng cho phiên cũ; phiên mới lấy câu nền từ `plan`.
 3. `PUT /practice/sessions/:sessionId/complete` — → `{ sessionId, totalQuestions, answeredQuestions, correctAnswers, accuracy, xpEarned, completionBonus, durationSeconds, newAchievements }` (+50 XP nếu `daily_review` có trả lời). 409 nếu đã hoàn thành (kể cả khi gọi song song: chỉ một request thắng).
@@ -70,7 +70,7 @@ Trả về `{ input, inputType: "word"|"phrase", existing: { items, exactMatch }
 | `QUIZ`, `REVERSE_QUIZ`, `PINYIN`, `LISTENING`, `FILL_BLANK`, `TRANSLATION` | Tự động (so khớp đáp án chọn) | |
 | `DICTATION`, `SENTENCE_ORDER`, `TRANSLATION_HUB` | Tự động (so khớp chuỗi đã bỏ dấu câu; chính tả chấp nhận Pinyin) | Không chấm đồng nghĩa/ngữ pháp: câu đúng nghĩa nhưng khác từ ngữ vẫn bị tính sai |
 | `SENTENCE_CREATION` / `SENTENCE` | **Chỉ kiểm tra từ khoá**: câu phải chứa từ mục tiêu và dài hơn từ đó | **Không chấm ngữ pháp/ngữ nghĩa** |
-| `WRITING` | **Người học tự đánh giá** (`quality` 0–5) | Mô hình nhận diện (`/handwriting`) chỉ là tham khảo, không thay đổi `quality`/XP |
+| `WRITING` | **Chấm tự động khi dùng nhận diện**: gửi `handwritingAttemptId` (kết quả `/handwriting/recognize`), server tự suy ra `quality` từ điểm đã lưu. Không dùng nhận diện thì **người học tự đánh giá** (`quality` 0–5) như trước | Điểm = trung bình điểm nhận diện (top-3) và độ khớp nét với chữ chuẩn; xem mục Handwriting |
 | `SPEAKING` | **Người học tự đánh giá** (`quality`) | Nhận dạng giọng nói của trình duyệt chỉ hiển thị cho người học, không gửi lên server; server chưa chấm phát âm |
 | `FLASHCARD` | **Người học tự đánh giá** (Again/Hard/Good/Easy → `quality`) | |
 
@@ -121,7 +121,7 @@ Phạm vi một "bộ từ": `level` (`HSK 1`…`HSK 6`, chấp nhận cả `HSK
 
 
 ## Handwriting — nhận diện chữ viết (cần xác thực)
-Model nhận diện **một chữ Hán mỗi ảnh** (347 chữ trong `classes.json`). Backend gọi dịch vụ model qua adapter (xem `docs/handwriting-model.md`). **Model không có phân tích nét/thứ tự nét** nên API **không** trả lỗi/gợi ý sửa (`analysis` luôn `null`, `analysisSupported: false`).
+Model nhận diện **một chữ Hán mỗi ảnh** (các chữ trong `classes.json`). Backend gọi dịch vụ model qua adapter (xem `docs/handwriting-model.md`). **Model chỉ phân loại chữ**; phần chấm điểm nét và gợi ý sửa (thiếu/lệch nét, nét thừa) là bước **riêng** so ảnh với chữ chuẩn (`/analyze` của dịch vụ Python, dữ liệu nét Make Me a Hanzi), không dùng model và không làm thay đổi kết quả nhận diện.
 
 | Method | URL | Ghi chú |
 |---|---|---|
@@ -132,18 +132,34 @@ Model nhận diện **một chữ Hán mỗi ảnh** (347 chữ trong `classes.j
 `POST /handwriting/recognize` → 200:
 ```json
 {
-  "attemptId": "…",
+  "attemptId": "… (null nếu server không lưu được lịch sử)",
   "status": "recognized | low_confidence | unrecognized | no_content",
   "message": "hướng dẫn hiển thị cho người học (kể cả cách thử lại)",
   "predicted": { "char": "你", "confidence": 0.93 },
   "candidates": [{ "char": "你", "confidence": 0.93 }, { "char": "尔", "confidence": 0.02 }],
   "minConfidence": 0.5,
   "match": { "targetChars": ["学","校"], "unsupportedChars": ["校"], "matchesTarget": false },
-  "analysis": null,
-  "analysisSupported": false
+  "required": { "hanzi": "对", "pinyin": "duì", "meaning": "đối với, cho" },
+  "rank": 1,
+  "score": { "total": 91, "recognition": 100, "shape": 82, "quality": 5 },
+  "hints": [{ "kind": "recognized_ok", "text": "Model nhận ra đúng chữ yêu cầu." },
+            { "kind": "missing", "stroke": 5, "text": "Nét thứ 5 (mác, ở giữa chữ) có vẻ thiếu hoặc lệch nhiều so với chữ chuẩn." }],
+  "analysis": { "available": true, "char": "对", "strokeCount": 5, "coverage": 0.86, "precision": 0.92,
+                "strokes": [{ "index": 1, "type": "gập/móc", "status": "ok", "coverage": 0.95, "where": "phía trên bên trái" }],
+                "order": [{ "index": 1, "type": "gập/móc" }] },
+  "analysisSupported": true
 }
 ```
 - `status`: `recognized` (độ tin cậy ≥ `HANDWRITING_MIN_CONFIDENCE`), `low_confidence` (dưới ngưỡng — vẫn có `predicted` nhưng cần thử lại), `unrecognized` (không có dự đoán), `no_content` (ảnh trống, không có nét chữ; `predicted = null`).
 - `match` chỉ có khi gửi `vocabularyId`: `matchesTarget` = chữ dự đoán có nằm trong các chữ của từ; `unsupportedChars` = chữ của từ mà model **không** nhận diện được (ngoài 347 chữ).
 - Lỗi: 400 (body rỗng, ảnh hỏng/không khớp chữ ký tệp), 401, 404 (`vocabularyId` không thuộc bạn), 413 (vượt `HANDWRITING_MAX_IMAGE_BYTES`, mặc định 2 MB), 415 (không phải PNG/JPEG/WebP), 422 (dịch vụ không đọc được ảnh), 429 (20 lần/phút/user), 503 (chưa cấu hình hoặc dịch vụ model không khả dụng — **không** trả kết quả giả).
-- **Ảnh không được lưu** (không ghi đĩa, không ghi DB, không log). `handwriting_attempts` chỉ giữ trạng thái, chữ dự đoán, độ tin cậy, `matches_target`.
+- **Ảnh không được lưu** (không ghi đĩa, không ghi DB, không log). `handwriting_attempts` chỉ giữ trạng thái, chữ dự đoán, độ tin cậy, `matches_target`, `score`, `quality`, `used_at`.
+
+### Chấm điểm và gợi ý (có khi gửi `vocabularyId`)
+- `required`: chữ yêu cầu (hán tự, pinyin, nghĩa) — lộ **sau khi đã gửi bài**; `rank`: hạng (1–3) của chữ yêu cầu trong top-3, `null` nếu không nằm trong top-3.
+- **Điểm nhận diện:** hạng 1 và độ tin cậy ≥ ngưỡng → 100; hạng 1 nhưng dưới ngưỡng → 85; hạng 2 → 70; hạng 3 → 55; không nằm trong top-3 → 15; `null` nếu model không hỗ trợ chữ đó.
+- **Điểm hình dạng (`shape`):** độ khớp nét với chữ chuẩn (F1 giữa độ phủ nét chuẩn và độ chính xác của nét viết, ánh xạ [0,50–0,88]→[0–100], trừ điểm cho mỗi nét thiếu/lệch). `null` nếu chữ chưa có dữ liệu nét hoặc dịch vụ `/analyze` lỗi/timeout (khi đó chấm chỉ theo nhận diện).
+- **Tổng `total`** = trung bình các thành phần có dữ liệu; `quality` (SM-2 0–5) = ≥85→5, ≥70→4, ≥55→3, ≥35→2, ≥15→1, còn lại 0. Ảnh trống (`no_content`) → không chấm (`total`/`quality` = `null`).
+- Từ nhiều chữ: model và so nét xét **các chữ của từ**, chữ nào trong từ nằm trong top-3 đều được tính; chọn chữ khớp nét nhất.
+- Đây là **ước lượng tham khảo**: gợi ý "thiếu nét" có thể sai khi chữ viết quá khác kiểu chuẩn; điểm hình dạng được hiệu chỉnh bằng chữ in nhiều font, cần hiệu chỉnh lại bằng ảnh người học (`handwriting-service/tools/eval_stroke_check.py`).
+- **Dùng điểm để nộp bài luyện viết:** `POST /practice/sessions/:id/answers` với `{ vocabularyId, exerciseType: "WRITING", handwritingAttemptId }`. Server chỉ nhận kết quả của **chính bạn**, đúng từ, trong vòng 60 phút, **chưa dùng** (dùng một lần) và tự suy ra `quality`; 400 nếu không hợp lệ.

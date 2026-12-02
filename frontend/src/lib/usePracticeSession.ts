@@ -20,6 +20,8 @@ export type Phase = 'loading' | 'error' | 'question' | 'feedback' | 'finishing';
 export interface AnswerPayload {
   selectedAnswer?: string;
   quality?: number;
+  /** Bài luyện viết: dùng kết quả chấm của lần nhận diện này (server tự suy ra mức nhớ). */
+  handwritingAttemptId?: string;
 }
 
 /**
@@ -77,8 +79,8 @@ export default function usePracticeSession(config: PracticeConfig) {
   const total = session?.questions.length ?? 0;
 
   const submit = useCallback(
-    async (payload: AnswerPayload) => {
-      if (!session || !question || submitting || phase !== 'question') return;
+    async (payload: AnswerPayload): Promise<AnswerResult | null> => {
+      if (!session || !question || submitting || phase !== 'question') return null;
       setSubmitting(true);
       try {
         const res = await practiceApi.answer(session.sessionId, {
@@ -93,8 +95,10 @@ export default function usePracticeSession(config: PracticeConfig) {
         setCorrectStreak((c) => (res.isCorrect ? c + 1 : 0));
         setPhase('feedback');
         void refreshSummary();
+        return res;
       } catch (e) {
         setError(e instanceof ApiError ? e.message : 'Không gửi được đáp án.');
+        return null;
       } finally {
         setSubmitting(false);
       }

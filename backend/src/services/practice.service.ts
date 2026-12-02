@@ -116,12 +116,25 @@ export async function submitAnswer(userId: string, sessionId: string, input: Sub
 
   const example = exampleId ? await findPracticeExample(userId, input.vocabularyId, exampleId) : null;
 
+  // Bài WRITING có kết quả chấm của model: `quality` do SERVER suy ra từ điểm đã lưu (đúng người, đúng từ, còn hạn, chưa dùng).
+  let givenQuality = input.quality;
+  let hwAttemptId: string | null = null;
+  if (input.handwritingAttemptId) {
+    if (input.exerciseType !== "WRITING") throw new AppError("Kết quả chấm chữ viết chỉ dùng cho bài luyện viết.", 400);
+    const att = await prisma.handwritingAttempt.findFirst({
+      where: { id: input.handwritingAttemptId, userId, vocabularyId: input.vocabularyId, usedAt: null, quality: { not: null }, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
+      select: { id: true, quality: true },
+    });
+    if (!att || att.quality === null) throw new AppError("Kết quả chấm chữ viết không hợp lệ, đã được dùng hoặc đã quá hạn. Hãy chấm lại.", 400);
+    givenQuality = att.quality; hwAttemptId = att.id;
+  }
+
   const evaluation = evaluateAnswer({
     exerciseType: input.exerciseType,
     vocabulary,
     example,
     selectedAnswer: input.selectedAnswer,
-    quality: input.quality,
+    quality: givenQuality,
   });
   const { isCorrect, quality } = evaluation;
 
@@ -143,6 +156,10 @@ export async function submitAnswer(userId: string, sessionId: string, input: Sub
 
     const alreadyAnswered = await tx.exerciseAttempt.findFirst({ where: { sessionId, vocabularyId: input.vocabularyId }, select: { id: true } });
     if (alreadyAnswered) throw new AppError("Câu hỏi này đã được trả lời trong phiên.", 409);
+    if (hwAttemptId) {
+      const used = await tx.handwritingAttempt.updateMany({ where: { id: hwAttemptId, usedAt: null }, data: { usedAt: new Date() } });
+      if (used.count !== 1) throw new AppError("Kết quả chấm chữ viết đã được dùng.", 409);
+    }
 
     const userVocabulary = await tx.userVocabulary.findUnique({ where: { userId_vocabularyId: { userId, vocabularyId: input.vocabularyId } } });
     if (!userVocabulary) throw new AppError("Từ này chưa có trong danh sách học của bạn.", 400);
@@ -228,6 +245,10 @@ export async function submitAnswer(userId: string, sessionId: string, input: Sub
     isCorrect,
     correctAnswer: evaluation.correctAnswer,
     feedback: evaluation.feedback ?? null,
+    // Hán tự + Pinyin + nghĩa tiếng Việt của từ, để giao diện hiện một lần ngay sau khi xác nhận đáp án
+    vocabulary: { id: vocabulary.id, hanzi: vocabulary.hanzi, pinyin: vocabulary.pinyin, meaning: vocabulary.meaning, partOfSpeech: vocabulary.partOfSpeech, level: vocabulary.level },
+    example: example ? { hanzi: example.sentenceHanzi, pinyin: example.sentencePinyin, meaning: example.sentenceMeaning } : null,
+    handwriting: hwAttemptId ? { attemptId: hwAttemptId, quality } : null,
     xpAwarded,
     quality,
     intervalDays: done.sm2Result.newInterval,

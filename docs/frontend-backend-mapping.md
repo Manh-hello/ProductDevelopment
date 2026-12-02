@@ -40,7 +40,7 @@ Nút thoát phiên: khu Luyện Câu quay về `/sentences`, các khu khác về
 | Điền chỗ trống, Dịch Trung→Việt | `/practice/fill-blank`, `translation` | Server tự chấm (cần câu nền; thiếu thì từ bị bỏ khỏi phiên) |
 | Sắp xếp câu, Dịch Việt→Trung, Chính tả | `/practice/sentence-order`, `translation-hub`, `dictation` | Server tự chấm bằng so khớp chuỗi (không chấm đồng nghĩa) |
 | Tự đặt câu | `/practice/sentence-creation` | Server chỉ kiểm tra **có chứa từ mục tiêu** + độ dài; **không chấm ngữ pháp** |
-| Luyện viết | `/practice/writing` | **Tự đánh giá**. Model nhận diện chỉ cho kết quả tham khảo, không đổi điểm/XP/SRS |
+| Luyện viết | `/practice/writing` | **Chấm tự động khi bấm “Chấm điểm”**: top-3 của model + so nét với chữ chuẩn → điểm 0–100, gợi ý sửa; nút “Câu tiếp theo” lưu điểm (server suy ra mức nhớ) rồi sang câu kế. Không dùng model / chữ chưa có dữ liệu nét → tự đánh giá như trước |
 | Luyện phát âm | `/practice/speaking` | **Tự đánh giá**. Transcript của trình duyệt chỉ hiển thị, không gửi lên server |
 | Flashcard / Ôn tập SRS | `/review` | **Tự đánh giá** (Again/Hard/Good/Easy) |
 

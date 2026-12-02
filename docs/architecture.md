@@ -21,3 +21,11 @@ Lỗi nghiệp vụ `throw AppError(message, status)`; `asyncHandler` chuyển l
 - `handwriting-service/` (Python, FastAPI): tiến trình riêng bọc `Recognizer` của model đã train; backend gọi qua HTTP (`HANDWRITING_SERVICE_URL`). Frontend **không** gọi trực tiếp dịch vụ này.
 
 `Frontend → Express /api/handwriting/recognize → adapter HTTP → handwriting-service (PyTorch) → kết quả → Express → Frontend`
+
+## Responsive (giao diện nhiều cỡ màn hình)
+- Breakpoint Tailwind: `xs` 420, `sm` 640, `md` 768, `lg` 1024, `xl` 1280, `2xl` 1536 px (`xs` được thêm trong `tailwind.config.js`).
+- **Từ `lg` (1024 px) trở lên:** sidebar cố định bên trái, nội dung `lg:pl-72`. **Dưới `lg`:** sidebar là ngăn kéo (`Sidebar` nhận `open`/`onClose`), mở bằng nút menu trong `Header`; đóng khi bấm nền mờ, nhấn Esc hoặc chọn trang; khoá cuộn trang phía sau khi đang mở.
+- Header thu gọn theo cỡ màn hình: dưới `sm` chỉ còn biểu tượng + số (chuỗi ngày, từ cần ôn), nút "Thêm từ mới" thành nút biểu tượng; XP chỉ hiện từ `xs`.
+- Quy ước khi thêm trang: dùng lưới `grid-cols-1` rồi tăng dần theo breakpoint; hàng có nhiều thành phần dùng `flex-wrap` và `min-w-0`; bảng/biểu đồ rộng đặt trong khối `overflow-x-auto`; không dùng chiều rộng cố định bằng px cho khối nội dung.
+- Kiểm tra bằng trình duyệt thật: mọi trang đã đăng nhập được đo ở 320, 360, 390, 414, 768, 1024, 1280 và 1920 px (đo phần tràn ngang `scrollWidth > clientWidth`); nên đo lại khi thêm trang mới.
+
