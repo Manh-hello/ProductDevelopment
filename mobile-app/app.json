@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "HanziSRS",
+    "slug": "hanzisrs-mobile",
+    "scheme": "hanzisrs",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#faf9f7",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#faf9f7"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hanzisrs.mobile"
+    },
+    "android": {
+      "package": "com.hanzisrs.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#95002a"
+      }
+    },
+    "plugins": [
+      "expo-font",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "HanziSRS cần truy cập ảnh để bạn chọn ảnh chữ viết tay gửi chấm điểm."
+        }
+      ]
+    ]
+  }
+}
