@@ -1,0 +1,46 @@
+# Python cache
+
+**pycache**/
+_.py[cod]
+_.pyo
+
+# Virtual environment
+
+.venv/
+venv/
+env/
+
+# Git
+
+.git/
+.gitignore
+
+# Docker
+
+Dockerfile
+.dockerignore
+
+# IDE / editor
+
+.vscode/
+.idea/
+
+# Công cụ dev, không cần khi chạy service
+
+tools/
+
+# File README header dùng cho Hugging Face
+
+HF_README_header.md
+
+# Logs & file tạm
+
+_.log
+_.tmp
+.DS_Store
+
+# Test / cache khác
+
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
